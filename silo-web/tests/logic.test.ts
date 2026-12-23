@@ -165,4 +165,31 @@ await t("فلو دیاگرام و توضیحات مفروضات", async () => {
   assert.ok(C.makeContent(S.A).formulation.includes("<svg"));
   assert.ok(C.makeContent(S.A).intro.split("data-sec").length >= 7);
 });
+await t("توصیه به سرمایه‌گذار: انتخاب TOPSIS، سیلوها و مسیرها", async () => {
+  const R = await import("../src/engine/recommend.ts");
+  const model = S.makeModel(S.baseData());
+  const plans = S.refPlans(model);
+  const base = S.evalPlan(model, [], "base");
+  for (const mode of ["entropy", "equal", "manual"] as const) {
+    const r = R.recommend(plans, { mode, manual: [4, 1, 1, 1], onlyPositiveNpv: true })!;
+    assert.ok(r && r.plan.keys.length > 0 && r.plan.npv > 0, mode);
+    assert.ok(Math.abs(r.weights.reduce((a: number, b: number) => a + b, 0) - 1) < 1e-9);
+    // طرح توصیه‌شده نباید مغلوب هیچ طرح دیگری باشد
+    const v = (p: any) => R.OBJ_KEYS.map((k) => p.m[k]);
+    assert.ok(!plans.some((q) => v(q).every((x: number, i: number) => x <= v(r.plan)[i]) && v(q).some((x: number, i: number) => x < v(r.plan)[i])), "dominated " + mode);
+    assert.ok(r.ranking[0].index === r.index && r.ranking.every((x: any, i: number, a: any[]) => !i || a[i - 1].closeness >= x.closeness));
+  }
+  const heavy = R.recommend(plans, { mode: "manual", manual: [100, 0, 0, 0], onlyPositiveNpv: true })!;
+  const minCost = Math.min(...plans.filter((p) => p.keys.length && p.npv > 0).map((p) => p.m.cost));
+  assert.ok(heavy.plan.m.cost <= minCost * 1.02, "وزن هزینه ← نزدیک کمینهٔ هزینه");
+  const r = R.recommend(plans, { onlyPositiveNpv: true })!, d = R.planDetails(model, r.plan);
+  assert.equal(d.builds.length, r.plan.keys.length);
+  assert.ok(d.builds.every((b: any) => b.county && b.tier && b.cap > 0 && b.capex > 0));
+  const supply = d.counties.reduce((a: number, c: any) => a + c.supply, 0), routes = d.routes.reduce((a: number, x: any) => a + x.tons, 0);
+  assert.ok(Math.abs(supply - routes) < 5 + 0.5 * d.routes.length, `مسیرها ${routes} با عرضه ${supply}`);
+  d.counties.forEach((c: any) => assert.ok(Math.abs(c.supply - c.stored - c.direct) < 1e-3, c.county));
+  const g = R.objectiveGap(plans, r.plan, base.m);
+  assert.equal(g.length, 4); g.forEach((x: any) => assert.ok(x.vsBest >= -1e-9));
+  assert.equal(R.recommend([], {}), null);
+});
 console.log(`\n${n} تست موفق`);
