@@ -192,4 +192,18 @@ await t("توصیه به سرمایه‌گذار: انتخاب TOPSIS، سیلو
   assert.equal(g.length, 4); g.forEach((x: any) => assert.ok(x.vsBest >= -1e-9));
   assert.equal(R.recommend([], {}), null);
 });
+await t("واژه‌نامه: پوشش همهٔ پارامترها و ضرایب", async () => {
+  const G = await import("../src/glossary.ts"), C = await import("../src/content.ts");
+  const rows = G.glossaryRows(S.A), keys = new Set(rows.map((r: any) => r.key));
+  const D = S.A.data;
+  for (const k of Object.keys(D.p)) assert.ok(keys.has(k), "پارامتر بدون توضیح: " + k);
+  for (const k of Object.keys(D.q)) assert.ok([...keys].some((x: string) => x.split(" / ").includes(k)), "ضریب کیفیت بدون توضیح: " + k);
+  for (const f of ["damp", "solar", "ins", "handling", "fan_h", "depth", "climate", "zone", "sf", "cv", "uc"]) assert.ok(keys.has(f), f);
+  for (const z of ["cost", "energy", "loss", "co2", "npv", "irr", "payback", "crf", "topsis", "nsga2", "mcf", "tornado"]) assert.ok(keys.has(z), z);
+  rows.forEach((r: any) => assert.ok(r.cat && r.sym && r.key && r.mean.length > 15, r.key));
+  assert.equal(new Set(rows.map((r: any) => r.sym + "|" + r.key)).size, rows.length);
+  const html = C.makeContent(S.A).guide;
+  assert.ok(html.includes("<h2>واژه‌نامه</h2>") && html.includes("transport_per_tkm") && html.includes("Z₁"));
+  assert.ok(rows.length >= 80, "تعداد ردیف: " + rows.length);
+});
 console.log(`\n${n} تست موفق`);
