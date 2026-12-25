@@ -8,11 +8,11 @@ import { ExportButtons } from "../components/ExportButtons.tsx";
 import { usePerm } from "../components/usePerm.ts";
 
 const LABEL: Record<string, [string, string]> = {
-  loss_value_mult: ["ضریب ارزش ضایعه", "ف"], interest: ["نرخ بهره / تنزیل (سالانه)", "ف"], life_years: ["عمر مفید (سال)", "ف"],
+  loss_value_mult: ["ضریب ارزش ضایعه", "ف"], interest: ["نرخ بهره / تنزیل (سالانه)", "ف"], life_years: ["عمر مفید (سال)", "ف"], construction_years: ["مدت ساخت (سال)", "ف"],
   capex_factor: ["ضریب هزینهٔ احداث", "ف"], transport_per_tkm: ["هزینهٔ حمل (م.ت./تن·km)", "ف"], road_factor: ["ضریب مسیر جاده‌ای", "ف"],
   price_per_t: ["قیمت گندم (م.ت./تن)", "م"], energy_tariff: ["تعرفهٔ انرژی (م.ت./kWh)", "ف"], unstored_penalty: ["جریمهٔ ذخیره‌نشده (م.ت./تن)", "ف"],
   open_loss_frac: ["ضایعات فضای باز (کسر)", "ف"], supply_factor: ["ضریب عرضه (خرید)", "م"], max_link_km: ["حداکثر فاصلهٔ حمل (km)", "ف"],
-  ef_transport_kg_per_tkm: ["ضریب انتشار حمل (kg CO₂/t·km)", "ف"], ef_grid_kg_per_kwh: ["ضریب انتشار شبکه برق (kg/kWh)", "ف"],
+  ef_transport_kg_per_tkm: ["ضریب انتشار حمل (kg CO₂/t·km)", "ف"], ef_grid_kg_per_kwh: ["ضریب انتشار شبکه برق (kg/kWh)", "م"],
 };
 const P = A.data.p as Record<string, any>;
 const rows = Object.keys(LABEL).filter((k) => typeof P[k] === "number").map((k) => ({ key: k, label: LABEL[k][0], tag: LABEL[k][1], def: P[k] as number, desc: PARAM_DESC[k] ?? "" }));

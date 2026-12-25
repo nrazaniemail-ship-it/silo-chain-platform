@@ -16,6 +16,7 @@ import Outputs from "./pages/Outputs.tsx";
 import ChartsPage from "./pages/ChartsPage.tsx";
 import Sensitivity from "./pages/Sensitivity.tsx";
 import Network from "./pages/Network.tsx";
+import Uncertainty from "./pages/Uncertainty.tsx";
 import Scenarios from "./pages/Scenarios.tsx";
 import Reports from "./pages/Reports.tsx";
 import Login from "./pages/Login.tsx";
@@ -58,6 +59,7 @@ export default function App() {
                 <Route path="/charts" element={<ChartsPage />} />
                 <Route path="/sensitivity" element={<Sensitivity />} />
                 <Route path="/network" element={<Network />} />
+                <Route path="/uncertainty" element={<Uncertainty />} />
                 <Route path="/scenarios" element={guard("optimize", <Scenarios />)} />
                 <Route path="/downloads" element={guard("reports", <Reports />)} />
                 <Route path="/guide" element={<Guide />} />

@@ -1,27 +1,32 @@
 /* ===== هستهٔ محاسباتی «زنجیره سیلو» — برگردان جاوااسکریپت مدل Python (silo_app/model.py) ===== */
+/* ===== هستهٔ محاسباتی «زنجیره سیلو» — برگردان جاوااسکریپت مدل Python (silo_app/model.py) ===== */
 const ENG=(function(){
 const sum=a=>a.reduce((s,v)=>s+v,0), clone=o=>JSON.parse(JSON.stringify(o));
 const hav=(a,b,c,d)=>{const r=6371,p1=a*Math.PI/180,p2=c*Math.PI/180,dp=p2-p1,dl=(d-b)*Math.PI/180,h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*r*Math.asin(Math.sqrt(h))};
 const cardinal=(x,mn,op,mx)=>{if(x<=mn||x>=mx)return 0;return (x-mx)*(x-mn)**2/((op-mn)*((op-mn)*(x-op)-(op-mx)*(op+mn-2*x)))};
 const crf=(r,n)=>r/(1-(1+r)**(-n));
+/* هزینهٔ سرمایه تا آغاز بهره‌برداری (خرج یکنواخت در سال‌های ساخت، قرارداد میانهٔ سال) */
+const idc=(r,n)=>{n=Math.round(n||0);if(n<=0)return 1;let s=0;for(let j=0;j<n;j++)s+=Math.pow(1+r,n-j-0.5);return s/n};
 const TKEY={semi:'semi',concrete:'concrete',conv:'concrete',metal:'metal'};
 function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296}}
 /* --- جدول کیفیت (ضایعات و انرژی هر تن) --- */
 function qualityTables(D,p){const q=D.q,out={};
   for(const z in D.climate){out[z]={};const [Tm,A]=D.climate[z];
-    for(const ty in D.types){const a=D.types[ty];let loss=0;const mon=[];
+    for(const ty in D.types){const a=D.types[ty];let loss=0,Ts=q.Tload;const mon=[];
       for(let k=0;k<p.residence_weights.length;k++){const m=(p.residence_start_month+k)%12,c=Math.cos(2*Math.PI*(m-6.5)/12);
-        const Ta=Tm+A*c,T=Tm+a.damp*(Ta-Tm)+a.solar*Math.max(0,c);
-        const Tc=Math.min(Math.max(T,5),45),ts=q.T0*Math.exp(-q.KT*(Tc-20)-q.KM*(a.M-12));
+        /* دمای تعادل = sol-air (ASHRAE)؛ توده از دمای بارگیری با ثابت زمانی tau به آن نزدیک می‌شود */
+        const Teq=Tm+A*c+q.coupling*a.alpha*(q.Imean+q.Iamp*c)/q.ho,T=Teq+(Ts-Teq)*Math.exp(-15/a.tau);Ts=Teq+(Ts-Teq)*Math.exp(-30/a.tau);
+        /* زمان انبارداری ایمن گندم: Fraser & Muir (1981) */
+        const ts=Math.pow(10,q.FMa-q.FMb*a.M-q.FMc*Math.min(Math.max(T,10),40));
         const Dd=30/ts,dml=q.DML*Dd,ins=q.INS*a.ins*cardinal(T,15,32,40);
         mon.push({month:m+1,T,dml,ins,w:p.residence_weights[k]});loss+=p.residence_weights[k]*(dml+ins)}
-      const area=1/(q.rho*a.depth);let fan=0;
-      if(a.fan_h){const dpl=q.a*q.Q*q.Q/Math.log(1+q.b*q.Q),P=q.Q*area*dpl*a.depth/q.eff;fan=P*a.fan_h/1000}
+      let fan=0;
+      if(a.fan_h){const v=q.qs/60*q.rho*a.depth,area=1/(q.rho*a.depth),dpl=q.a*v*v/Math.log(1+q.b*v),P=v*area*dpl*a.depth*q.pack/q.eff;fan=P*a.fan_h/1000}
       out[z][ty]={loss,kwh:fan+a.handling,fan,monthly:mon}}}
   return out}
 /* --- ساخت نمونه --- */
 function build(D,over){const p=Object.assign({},D.p,over||{}),C=D.counties,nC=C.length,sf=p.supply_factor;
-  const supply=C.map(c=>c.supply*sf/(D.p.supply_factor||1)),tot=sum(supply),tab=qualityTables(D,p),cr=crf(p.interest,p.life_years);
+  const supply=C.map(c=>c.supply*sf/(D.p.supply_factor||1)),tot=sum(supply),tab=qualityTables(D,p),cr=crf(p.interest,p.life_years)*idc(p.interest,p.construction_years);
   const dests=D.dests,nK=dests.length,demand=dests.map(d=>d.share*tot),facs=[];
   const add=o=>{o.id=facs.length;facs.push(o);return o};
   const convOf={},semiOf={};
@@ -76,10 +81,10 @@ function evaluate(I,openSet,opts){const p=I.p,{nC,nK}=I,open=openSet||new Set();
     else if(e.t==='w'){const d=I.Dfk[e.f][e.k];m.cost+=v*d*tr;m.co2+=v*d*ef;tkm+=v*d;comp.trans+=v*d*tr;W.push({f:e.f,k:e.k,v})}
     else if(e.t==='u'){const d=I.Dck[e.i][e.k];m.cost+=v*(d*tr+uPen);m.loss+=v*ol;m.co2+=v*d*ef;unst+=v;tkm+=v*d;comp.trans+=v*d*tr;comp.unst+=v*uPen;U.push({i:e.i,k:e.k,v})}});
   return{m,comp,stored,unst,tkm,capex,fixed,X,W,U,use,act,flow:fl}}
-function finance(I,plan,base,fin){const disc=fin.disc,n=fin.years;const ben=base.m.cost-(plan.m.cost-plan.fixed);
-  const ann=disc>0?(1-(1+disc)**(-n))/disc:n,npv=-plan.capex+ben*ann;
-  const f=r=>-plan.capex+ben*(r>0?(1-(1+r)**(-n))/r:n);let lo=-0.5,hi=5,irr=NaN;if(f(lo)*f(hi)<0){for(let k=0;k<80;k++){const mid=(lo+hi)/2;(f(lo)*f(mid)<=0)?hi=mid:lo=mid}irr=(lo+hi)/2}
-  return{benefit:ben,capex:plan.capex,npv,irr,payback:ben>0?plan.capex/ben:Infinity,ann}}
+function finance(I,plan,base,fin){const disc=fin.disc,n=fin.years,c=Math.round(I.p.construction_years||0);const ben=base.m.cost-(plan.m.cost-plan.fixed);
+  const annAt=r=>r!==0?(1-(1+r)**(-n))/r:n,ann=annAt(disc),npv=(-plan.capex*idc(disc,c)+ben*ann)/Math.pow(1+disc,c);
+  const f=r=>-plan.capex*idc(r,c)+ben*annAt(r);let lo=-0.5,hi=5,irr=NaN;if(f(lo)*f(hi)<0){for(let k=0;k<80;k++){const mid=(lo+hi)/2;(f(lo)*f(mid)<=0)?hi=mid:lo=mid}irr=(lo+hi)/2}
+  return{benefit:ben,capex:plan.capex,npv,irr,payback:ben>0?c+plan.capex/ben:Infinity,ann}}
 /* --- NSGA-II (کلید تصادفی) --- */
 const OBJ=['cost','energy','loss','co2'];
 const dom=(a,b)=>{let s=false;for(let k=0;k<a.length;k++){if(a[k]>b[k])return false;if(a[k]<b[k])s=true}return s};
@@ -92,7 +97,9 @@ function Gene(I,pNone){const sites=I.sites,bySite={};I.facs.forEach(f=>{if(f.kin
     encode(keys,r){const g=new Array(n);sites.forEach((k,a)=>{const L=bySite[k],j=L.findIndex(x=>keys.has(x));g[a]=j<0?r()*pNone*0.95:pNone+(j+0.5)/L.length*(1-pNone)});convs.forEach((k,b)=>g[sites.length+b]=keys.has(k)?0.75:0.25);return g}}}
 const keyStr=s=>[...s].sort().join(',');
 async function nsga2(I,o,onp){const r=rng(o.seed||1),G=Gene(I,o.pNone||.45),cache=new Map(),pop=o.pop,ev=g=>{const s=G.decode(g),k=keyStr(s);let c=cache.get(k);if(!c){const e=evaluate(I,s);c={s,e,f:OBJ.map(x=>e.m[x])};cache.set(k,c)}return c};
-  let P=Array.from({length:pop},()=>Array.from({length:G.n},r));if(o.seeds)o.seeds.slice(0,pop>>1).forEach((s,i)=>P[i]=G.encode(new Set(s),r));
+  /* جمعیت اولیه با نمونه‌گیری مکعب لاتین (Sun و همکاران، 2025) */
+  const cols=Array.from({length:G.n},()=>{const c=Array.from({length:pop},(_,i)=>(i+r())/pop);for(let i=pop-1;i>0;i--){const j=Math.floor(r()*(i+1));[c[i],c[j]]=[c[j],c[i]]}return c});
+  let P=Array.from({length:pop},(_,i)=>cols.map(c=>c[i]));if(o.seeds)o.seeds.slice(0,pop>>1).forEach((s,i)=>P[i]=G.encode(new Set(s),r));
   let C=P.map(ev);const yld=()=>new Promise(x=>setTimeout(x,0));
   for(let gen=0;gen<o.gens;gen++){if(onp&&(await onp(gen,o.gens))===false)return null;
     const F=C.map(c=>c.f),fr=fronts(F),rank=new Int32Array(F.length),cd=new Float64Array(F.length);fr.forEach((idx,k)=>{const d=crowd(F,idx);idx.forEach((i,a)=>{rank[i]=k;cd[i]=d[a]})});
@@ -108,5 +115,5 @@ function entropyW(X){const n=X.length,m=X[0].length,mn=Array.from({length:m},(_,
 function topsis(X,w){const m=X[0].length,nr=Array.from({length:m},(_,j)=>Math.sqrt(sum(X.map(r=>r[j]**2)))+1e-12),Z=X.map(r=>r.map((v,j)=>v/nr[j]*w[j])),b=Array.from({length:m},(_,j)=>Math.min(...Z.map(r=>r[j]))),wo=Array.from({length:m},(_,j)=>Math.max(...Z.map(r=>r[j])));
   return Z.map(r=>{const dp=Math.sqrt(sum(r.map((v,j)=>(v-b[j])**2))),dm=Math.sqrt(sum(r.map((v,j)=>(v-wo[j])**2)));return dm/(dp+dm+1e-12)})}
 function spearman(x,y){const rk=a=>{const o=a.map((v,i)=>[v,i]).sort((p,q)=>p[0]-q[0]),r=new Array(a.length);o.forEach((p,k)=>r[p[1]]=k);return r},a=rk(x),b=rk(y),n=x.length,ma=(n-1)/2;let s=0,sa=0,sb=0;for(let i=0;i<n;i++){s+=(a[i]-ma)*(b[i]-ma);sa+=(a[i]-ma)**2;sb+=(b[i]-ma)**2}return s/Math.sqrt(sa*sb+1e-30)}
-return{build,evaluate,finance,nsga2,nondominated,entropyW,topsis,spearman,clone,hav,OBJ,rng,qualityTables,keyStr,Gene}})();
+return{idc,build,evaluate,finance,nsga2,nondominated,entropyW,topsis,spearman,clone,hav,OBJ,rng,qualityTables,keyStr,Gene}})();
 if(typeof module!=='undefined')module.exports=ENG;

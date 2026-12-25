@@ -61,7 +61,7 @@ def build_instance(seed: int = 7, **over) -> Instance:
     tables = quality_tables.build_tables(p["residence_weights"], p["residence_start_month"])
     S9, S10 = synth.SLIDES["s9"], synth.SLIDES["s10"]
     k9 = synth.SLIDES["s9_keys"]; k10 = synth.SLIDES["s10_keys"]
-    crf = synth.crf(p["interest"], p["life_years"])
+    crf = synth.crf(p["interest"], p["life_years"]) * synth.idc(p["interest"], p["construction_years"])
     facs: list[Fac] = []
     inst = Instance(p, cn, supply, clat, clon, dests, dlat, dlon, demand, facs, tables)
 

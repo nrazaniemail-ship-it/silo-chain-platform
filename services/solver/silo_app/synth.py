@@ -57,13 +57,19 @@ BASE_PARAMS = {
     "interest": 0.18, "life_years": 25, "capex_factor": 1.0,
     "transport_per_tkm": 0.0045, "road_factor": 1.3, "price_per_t": 50.1, "energy_tariff": 0.004,
     "unstored_penalty": 11.0, "open_loss_frac": 0.04, "supply_factor": 1.0, "pipeline_available": True,
-    "max_link_km": 150.0, "ef_transport_kg_per_tkm": 0.062, "ef_grid_kg_per_kwh": 0.5,
+    "max_link_km": 150.0, "ef_transport_kg_per_tkm": 0.062, "ef_grid_kg_per_kwh": 0.486, "construction_years": 2,
     "residence_weights": [1.0, 0.85, 0.7, 0.5, 0.3, 0.15], "residence_start_month": 3,
 }
 
 
 def crf(rate: float, n: int) -> float:
     return rate / (1.0 - (1.0 + rate) ** (-n))
+
+
+def idc(rate: float, years: int) -> float:
+    """Capital cost carried to start of operation, spend spread evenly, mid-year convention."""
+    n = int(years)
+    return 1.0 if n <= 0 else sum((1.0 + rate) ** (n - j - 0.5) for j in range(n)) / n
 
 
 def haversine_km(lat1, lon1, lat2, lon2) -> float:

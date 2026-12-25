@@ -34,8 +34,9 @@ def main(out):
     p = dict(synth.BASE_PARAMS)
     data = {"counties": counties, "sites": sites, "dests": dests, "classes": classes, "p": p,
             "climate": {z: list(v) for z, v in Q.CLIMATE.items()}, "types": Q.TYPE_ASSUMP,
-            "q": {"T0": Q.T0_SAFE, "KT": Q.KT, "KM": Q.KM, "DML": Q.DML_LIMIT, "INS": Q.INSECT_MONTH, "a": Q.SHEDD_A, "b": Q.SHEDD_B,
-                  "Q": Q.FAN_Q, "eff": Q.FAN_EFF, "rho": Q.RHO}}
+            "q": {"FMa": Q.FM_A, "FMb": Q.FM_B, "FMc": Q.FM_C, "Tload": Q.T_LOAD, "Imean": Q.I_MEAN, "Iamp": Q.I_AMP, "ho": Q.H_O,
+                  "coupling": Q.COUPLING, "DML": Q.DML_LIMIT, "INS": Q.INSECT_MONTH, "a": Q.SHEDD_A, "b": Q.SHEDD_B,
+                  "qs": Q.Q_SPEC, "pack": Q.PACK, "eff": Q.FAN_EFF, "rho": Q.RHO}}
     front = O.eps_front(M, n_loss=7, n_energy=4, time_limit=25)
     ga = O.NSGA2(M, pop=40, gens=40, seed=1); gs, _ = ga.run()
     cands = [("ε/" + n, r) for n, r in front] + [("NSGA-II", r) for _, r in gs]
@@ -44,6 +45,16 @@ def main(out):
     for (n, r), k in zip(cands, nd):
         if k:
             refs.append({"label": n, "keys": sorted(fkey(I.facs[f]) for f in r["opened"] if fkey(I.facs[f])), "py": {**r["metrics"], "stored_t": r["stored_t"], "unstored_t": r["unstored_t"]}})
+    seen, uniq, n = set(), [], 0
+    for r in refs:
+        k = tuple(r["keys"])
+        if k in seen:
+            continue
+        seen.add(k)
+        if r["label"] == "NSGA-II":
+            n += 1; r["label"] = f"NSGA-II مرجع {n}"
+        uniq.append(r)
+    refs = uniq
     # self-test references
     mc = min(refs, key=lambda x: x["py"]["cost"])["keys"]; ml = min(refs, key=lambda x: x["py"]["loss"])["keys"]
     tests = []

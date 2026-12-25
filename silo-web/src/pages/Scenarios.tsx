@@ -85,6 +85,7 @@ export default function Scenarios() {
         </div>
       </Card>
 
+      <Alert type={reco.fuzzy.agree ? "success" : "warning"} showIcon message={reco.fuzzy.agree ? "روش فازی همین طرح را برمی‌گزیند (هم‌رأی با TOPSIS)." : `روش فازی طرح دیگری برمی‌گزیند: ${reco.fuzzy.label}؛ انتخاب به روش تصمیم‌گیری حساس است.`} />
       <Card size="small" title={<>طرح توصیه‌شده: <Tag color="green">{reco.plan.label}</Tag> نزدیکی به ایده‌آل (TOPSIS): {fmt(reco.closeness, 3)}</>}>
         <Row gutter={[12, 12]}>
           <Col xs={12} md={6}><Statistic title="سیلوی جدید / تبدیلی" value={det.builds.length} formatter={(v) => fmt(Number(v))} /></Col>

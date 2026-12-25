@@ -4,6 +4,7 @@
  * ماژول خالص (بدون React) تا هم در برنامه و هم در تست/پیش‌نمایش استفاده شود.
  */
 import ENG from "./engine.ts";
+import { fuzzyCompromise } from "./uncertainty.ts";
 import type { PlanEval, makeModel } from "./service.ts";
 
 type Model = ReturnType<typeof makeModel>;
@@ -22,6 +23,7 @@ export interface RankRow { index: number; label: string; closeness: number; nBui
 export interface Reco {
   index: number; plan: PlanEval; closeness: number; weights: number[]; mode: WeightMode;
   pool: number; candidates: number; front: number; ranking: RankRow[]; relaxed: boolean;
+  fuzzy: { index: number; label: string; score: number; agree: boolean };
 }
 
 const vec = (p: PlanEval) => OBJ_KEYS.map((k) => p.m[k]);
@@ -53,7 +55,10 @@ export function recommend(plans: PlanEval[], o: RecoOpts = {}): Reco | null {
     return { index: idx[a], label: p.label, closeness: c[a], nBuild: p.keys.length, cost: p.m.cost, energy: p.m.energy, loss: p.m.loss, co2: p.m.co2, npv: p.npv };
   });
   const best = idx[order[0]];
-  return { index: best, plan: plans[best], closeness: c[order[0]], weights: w, mode, pool: uniq.length, candidates: cand.length, front: idx.length, ranking, relaxed };
+  const fz = fuzzyCompromise(X, w);
+  const fi = fz.reduce((b, v, a) => (v > fz[b] ? a : b), 0);
+  const fuzzy = { index: idx[fi], label: plans[idx[fi]].label, score: fz[fi], agree: idx[fi] === best };
+  return { index: best, plan: plans[best], closeness: c[order[0]], weights: w, mode, pool: uniq.length, candidates: cand.length, front: idx.length, ranking, relaxed, fuzzy };
 }
 
 /* ---------- جزئیات اجرایی طرح ---------- */

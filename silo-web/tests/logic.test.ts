@@ -198,12 +198,45 @@ await t("واژه‌نامه: پوشش همهٔ پارامترها و ضرایب
   const D = S.A.data;
   for (const k of Object.keys(D.p)) assert.ok(keys.has(k), "پارامتر بدون توضیح: " + k);
   for (const k of Object.keys(D.q)) assert.ok([...keys].some((x: string) => x.split(" / ").includes(k)), "ضریب کیفیت بدون توضیح: " + k);
-  for (const f of ["damp", "solar", "ins", "handling", "fan_h", "depth", "climate", "zone", "sf", "cv", "uc"]) assert.ok(keys.has(f), f);
+  for (const f of ["alpha", "tau", "ins", "handling", "fan_h", "depth", "climate", "zone", "sf", "cv", "uc"]) assert.ok(keys.has(f), f);
   for (const z of ["cost", "energy", "loss", "co2", "npv", "irr", "payback", "crf", "topsis", "nsga2", "mcf", "tornado"]) assert.ok(keys.has(z), z);
   rows.forEach((r: any) => assert.ok(r.cat && r.sym && r.key && r.mean.length > 15, r.key));
   assert.equal(new Set(rows.map((r: any) => r.sym + "|" + r.key)).size, rows.length);
   const html = C.makeContent(S.A).guide;
   assert.ok(html.includes("<h2>واژه‌نامه</h2>") && html.includes("transport_per_tkm") && html.includes("Z₁"));
   assert.ok(rows.length >= 80, "تعداد ردیف: " + rows.length);
+});
+await t("مدل کیفیت v3: زمان ایمن Fraser–Muir و لَختی حرارتی", async () => {
+  const E = (await import("../src/engine/engine.ts")).default as any, D = S.A.data;
+  const tab = E.qualityTables(D, D.p);
+  for (const z of Object.keys(tab)) for (const ty of Object.keys(tab[z])) {
+    const m = tab[z][ty].monthly;
+    assert.ok(tab[z][ty].loss > 0 && tab[z][ty].loss < 0.05, z + ty);
+    assert.ok(m[0].T <= D.q.Tload + 1e-9 && m.every((x: any) => x.T > 10 && x.T < 50));
+  }
+  const hot = E.qualityTables({ ...D, q: { ...D.q, Tload: 40 } }, D.p);
+  assert.ok(hot.plain.concrete.loss > tab.plain.concrete.loss);
+});
+await t("مالی: مدت ساخت NPV را کم می‌کند و علامت آن با Z1 سازگار است", async () => {
+  const U = await import("../src/engine/uncertainty.ts"), D = S.A.data;
+  const keys = S.A.refs.find((r: any) => r.label === "ε/min-cost").keys;
+  const a = U.evalNpv(D, keys, { construction_years: 0 }).npv, b = U.evalNpv(D, keys, {}).npv, c = U.evalNpv(D, keys, { construction_years: 4 }).npv;
+  assert.ok(a > b && b > c);
+  const m = S.makeModel(), p = S.evalPlan(m, keys, "x");
+  assert.equal(p.npv > 0, p.m.cost < m.base.m.cost);
+});
+await t("مونت‌کارلو: تکرارپذیر، مرتب، و سربه‌سر واقعاً NPV صفر می‌دهد", async () => {
+  const U = await import("../src/engine/uncertainty.ts"), D = S.A.data;
+  const keys = S.A.refs.find((r: any) => r.label === "ε/min-cost").keys;
+  const a = await U.monteCarlo(D, keys, {}, 80, 5), b = await U.monteCarlo(D, keys, {}, 80, 5);
+  assert.equal(a.mean, b.mean);
+  assert.ok(a.cvar5 <= a.p5 + 1e-6 && a.p5 <= a.p50 && a.p50 <= a.p95 && a.pNeg >= 0 && a.pNeg <= 1);
+  const x = U.breakEven(D, keys, {}, "interest", 0.02, 0.8)!;
+  assert.ok(Math.abs(U.evalNpv(D, keys, { interest: x }).npv) < 1000);
+  assert.ok(Math.abs(U.triInv(0, 1, 2, 4) - 1) < 1e-12 && Math.abs(U.triInv(1, 1, 2, 4) - 4) < 1e-12);
+});
+await t("انتخاب فازی: طرح مغلوب‌کننده امتیاز ۱ و مغلوب امتیاز ۰", async () => {
+  const U = await import("../src/engine/uncertainty.ts");
+  assert.deepEqual(U.fuzzyCompromise([[1, 1], [2, 2]]), [1, 0]);
 });
 console.log(`\n${n} تست موفق`);

@@ -4,12 +4,13 @@ from __future__ import annotations
 import numpy as np
 from scipy.optimize import brentq
 
+from . import synth
 from .model import Model, build_instance, opened_capex
 
 SCENARIOS = [
     ("پایه", {}), ("خشکسالی (عرضه ×0.7)", {"supply_factor": 0.7}), ("اجرای کامل طرح (عرضه ×1.25)", {"supply_factor": 1.25}),
     ("تأخیر پروژه‌های در دست ساخت", {"pipeline_available": False}), ("هزینهٔ احداث +۳۰٪", {"capex_factor": 1.3}),
-    ("تعرفهٔ انرژی ×۱.۵", {"energy_tariff": 1.35}), ("بارش زمان برداشت (ضایعات بیشتر)", {"open_loss_frac": 0.07, "unstored_penalty": 30.0}),
+    ("تعرفهٔ انرژی ×۱.۵", {"energy_tariff": 0.006}), ("بارش زمان برداشت (ضایعات بیشتر)", {"open_loss_frac": 0.07, "unstored_penalty": 30.0}),
     ("نرخ بهره ۲۵٪", {"interest": 0.25}),
 ]
 
@@ -37,12 +38,13 @@ def annual_benefit_components(M: Model, plan, base):
     return base["metrics"]["cost"] - (plan["metrics"]["cost"] - fixed), fixed
 
 
-def npv(capex, benefit, r, n):
-    return -capex + sum(benefit / (1 + r) ** t for t in range(1, n + 1))
+def npv(capex, benefit, r, n, build=0):
+    op = -capex * synth.idc(r, build) + sum(benefit / (1 + r) ** t for t in range(1, n + 1))
+    return op / (1 + r) ** int(build)
 
 
-def irr(capex, benefit, n):
-    f = lambda r: npv(capex, benefit, r, n)
+def irr(capex, benefit, n, build=0):
+    f = lambda r: npv(capex, benefit, r, n, build)
     return brentq(f, -0.5, 5.0) if f(-0.5) * f(5.0) < 0 else float("nan")
 
 
@@ -50,6 +52,7 @@ def finance(M: Model, plan, base, disc=0.12, years=25, n_mc=4000, seed=3):
     I = M.I
     benefit, fixed = annual_benefit_components(M, plan, base)
     capex = opened_capex(I, plan["opened"])
+    c = I.params["construction_years"]
     rng = np.random.default_rng(seed)
     # decompose benefit into three drivers for the MC: unstored-penalty & open-loss saving, storage-loss saving, remainder (transport/opex/energy)
     p = I.params
@@ -60,24 +63,24 @@ def finance(M: Model, plan, base, disc=0.12, years=25, n_mc=4000, seed=3):
         a = rng.lognormal(0, 0.25); b = rng.lognormal(0, 0.15); cx = rng.triangular(0.9, 1.0, 1.5)
         sf = rng.triangular(0.7, 1.0, 1.15)
         ben = (unst_saved * a + rest * b) * sf
-        res.append(npv(capex * cx, ben, disc, years))
+        res.append(npv(capex * cx, ben, disc, years, c))
     res = np.array(res)
     tornado = []
-    base_npv = npv(capex, benefit, disc, years)
-    for nm, f in [("منافع جریمهٔ ذخیره‌نشده (±۲۵٪)", lambda s: npv(capex, unst_saved * s + rest, disc, years)),
-                  ("سایر منافع/هزینه‌های عملیاتی (±۱۵٪)", lambda s: npv(capex, unst_saved + rest * s, disc, years)),
-                  ("سرمایه‌گذاری اولیه (±۲۰٪)", lambda s: npv(capex * s, benefit, disc, years)),
+    base_npv = npv(capex, benefit, disc, years, c)
+    for nm, f in [("منافع جریمهٔ ذخیره‌نشده (±۲۵٪)", lambda s: npv(capex, unst_saved * s + rest, disc, years, c)),
+                  ("سایر منافع/هزینه‌های عملیاتی (±۱۵٪)", lambda s: npv(capex, unst_saved + rest * s, disc, years, c)),
+                  ("سرمایه‌گذاری اولیه (±۲۰٪)", lambda s: npv(capex * s, benefit, disc, years, c)),
                   ("نرخ تنزیل (۱۰٪–۱۶٪)", None)]:
         if f is None:
-            lo, hi = npv(capex, benefit, 0.16, years), npv(capex, benefit, 0.10, years)
+            lo, hi = npv(capex, benefit, 0.16, years, c), npv(capex, benefit, 0.10, years, c)
         else:
             sp = {"منافع": 0.25}.get("منافع", 0.25) if nm.startswith("منافع") else (0.15 if nm.startswith("سایر") else 0.20)
             lo, hi = sorted([f(1 - sp), f(1 + sp)])
             if nm.startswith("سرمایه"):
                 lo, hi = f(1 + sp), f(1 - sp)
         tornado.append({"name": nm, "low": lo, "high": hi})
-    return {"capex": capex, "annual_benefit": benefit, "annualised_capex": fixed, "npv": base_npv, "irr": irr(capex, benefit, years),
-            "payback_years": capex / benefit if benefit > 0 else None, "mc_mean": float(res.mean()), "mc_p5": float(np.percentile(res, 5)),
+    return {"capex": capex, "annual_benefit": benefit, "annualised_capex": fixed, "npv": base_npv, "irr": irr(capex, benefit, years, c),
+            "payback_years": c + capex / benefit if benefit > 0 else None, "mc_mean": float(res.mean()), "mc_p5": float(np.percentile(res, 5)),
             "mc_p50": float(np.percentile(res, 50)), "mc_p95": float(np.percentile(res, 95)), "p_npv_pos": float((res > 0).mean()),
             "hist": np.histogram(res, bins=24)[0].tolist(), "hist_edges": np.histogram(res, bins=24)[1].tolist(), "tornado": tornado,
             "disc": disc, "years": years}

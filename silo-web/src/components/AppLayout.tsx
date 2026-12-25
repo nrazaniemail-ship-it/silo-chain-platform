@@ -15,6 +15,7 @@ const MENU = [
   { path: "/outputs", name: "خروجی‌ها", icon: <DashboardOutlined />, res: "dashboard" },
   { path: "/charts", name: "نمودارها", icon: <BarChartOutlined />, res: "dashboard" },
   { path: "/sensitivity", name: "تحلیل حساسیت", icon: <RadarChartOutlined />, res: "dashboard" },
+  { path: "/uncertainty", name: "عدم‌قطعیت", icon: <RadarChartOutlined />, res: "dashboard" },
   { path: "/network", name: "شبکه زنجیره", icon: <ApartmentOutlined />, res: "dashboard" },
   { path: "/scenarios", name: "اهداف و سناریوها", icon: <BranchesOutlined />, res: "optimize" },
   { path: "/downloads", name: "دریافت خروجی", icon: <DownloadOutlined />, res: "reports" },
