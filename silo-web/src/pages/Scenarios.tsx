@@ -86,7 +86,7 @@ export default function Scenarios() {
       </Card>
 
       {reco.noBuild && <Alert type="warning" showIcon message="با داده‌های فعلی هیچ طرح احداثی NPV مثبت ندارد."
-        description={posNpv ? "توصیه: سیلوی جدید ساخته نشود. پیش از تصمیم، خرید سالانه و تکمیل ظرفیت در دست احداث را با دادهٔ واقعی بررسی کنید." : "طرح زیر فقط بهترین مصالحهٔ چهار هدف است و توجیه مالی ندارد."} />}
+        description={posNpv ? "توصیه: سیلوی جدید ساخته نشود. این توصیه فقط برای دادهٔ پایهٔ قطعی است؛ «تصمیم زیر عدم‌قطعیت» در صفحهٔ عدم‌قطعیت را هم ببینید و خرید سالانه و تکمیل ظرفیت در دست احداث را با دادهٔ واقعی بررسی کنید." : "طرح زیر فقط بهترین مصالحهٔ چهار هدف است و توجیه مالی ندارد."} />}
       {!(reco.noBuild && posNpv) && <Alert type={reco.fuzzy.agree ? "success" : "warning"} showIcon message={reco.fuzzy.agree ? "روش فازی همین طرح را برمی‌گزیند (هم‌رأی با TOPSIS)." : `روش فازی طرح دیگری برمی‌گزیند: ${reco.fuzzy.label}؛ انتخاب به روش تصمیم‌گیری حساس است.`} />}
       <Card size="small" title={<>طرح توصیه‌شده: <Tag color="green">{reco.plan.label}</Tag> {!(reco.noBuild && posNpv) && <>نزدیکی به ایده‌آل (TOPSIS): {fmt(reco.closeness, 3)}</>}</>}>
         <Row gutter={[12, 12]}>

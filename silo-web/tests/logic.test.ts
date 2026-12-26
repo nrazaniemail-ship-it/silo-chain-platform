@@ -245,4 +245,15 @@ await t("انتخاب فازی: طرح مغلوب‌کننده امتیاز ۱ �
   const U = await import("../src/engine/uncertainty.ts");
   assert.deepEqual(U.fuzzyCompromise([[1, 1], [2, 2]]), [1, 0]);
 });
+await t("تصمیم زیر عدم‌قطعیت: با جواب دقیق دومرحله‌ای پایتون یکی است", async () => {
+  const R = await import("../src/engine/robust.ts"), A: any = S.A, D = A.data;
+  const r = R.robustEval(D, A.robust.candidates, {}, A.robust.purchases, A.robust.p_done);
+  assert.ok(Math.abs(r.scenarios.reduce((a: number, s: any) => a + s.p, 0) - 1) < 1e-9);
+  assert.deepEqual([...r.bestExpected.keys].sort(), [...A.robust.py.keys].sort());
+  assert.ok(Math.abs(r.bestExpected.cost / A.robust.py.expected_cost - 1) < 1e-6, "هزینه " + r.bestExpected.cost);
+  const sure = R.robustEval(D, A.robust.candidates, {}, A.robust.purchases, 1);
+  assert.equal(sure.bestExpected.nBuild, 0);
+  assert.ok(r.rows.every((x: any) => x.regret >= -1e-6 && x.worst <= x.enpv + 1e-6));
+});
+
 console.log(`\n${n} تست موفق`);

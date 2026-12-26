@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, sys
 import numpy as np
 from . import synth, quality_tables as Q, optimize as O
+from . import augmecon as AUG, stochastic as ST
 from .model import Model, build_instance, METRICS
 
 
@@ -38,14 +39,15 @@ def main(out):
                   "coupling": Q.COUPLING, "DML": Q.DML_LIMIT, "INS": Q.INSECT_MONTH, "a": Q.SHEDD_A, "b": Q.SHEDD_B,
                   "qs": Q.Q_SPEC, "pack": Q.PACK, "eff": Q.FAN_EFF, "rho": Q.RHO}}
     front = O.eps_front(M, n_loss=7, n_energy=4, time_limit=25)
+    aug, aug_stats = AUG.augmecon2(M, grid=(8, 8, 4))
     ga = O.NSGA2(M, pop=40, gens=40, seed=1); gs, _ = ga.run()
-    cands = [("ε/" + n, r) for n, r in front] + [("NSGA-II", r) for _, r in gs]
+    cands = [("ε/" + n, r) for n, r in front] + [("AUGMECON", r) for _, r in aug] + [("NSGA-II", r) for _, r in gs]
     F = np.array([[r["metrics"][m] for m in METRICS] for _, r in cands]); nd = O.nondominated(F)
     refs = []
     for (n, r), k in zip(cands, nd):
         if k:
             refs.append({"label": n, "keys": sorted(fkey(I.facs[f]) for f in r["opened"] if fkey(I.facs[f])), "py": {**r["metrics"], "stored_t": r["stored_t"], "unstored_t": r["unstored_t"]}})
-    seen, uniq, n = set(), [], 0
+    seen, uniq, n, na = set(), [], 0, 0
     for r in refs:
         k = tuple(r["keys"])
         if k in seen:
@@ -53,6 +55,8 @@ def main(out):
         seen.add(k)
         if r["label"] == "NSGA-II":
             n += 1; r["label"] = f"NSGA-II مرجع {n}"
+        elif r["label"] == "AUGMECON":
+            na += 1; r["label"] = f"AUGMECON {na}"
         uniq.append(r)
     refs = uniq
     # self-test references
@@ -66,7 +70,19 @@ def main(out):
     for name, over in SCENARIOS:
         Is = build_instance(seed, **over); Ms = Model(Is); r = Ms.solve(time_limit=25, gap=3e-3)
         scen.append({"name": name, "over": over, "keys": sorted(fkey(Is.facs[f]) for f in r["opened"] if fkey(Is.facs[f])), "py": {**r["metrics"], "stored_t": r["stored_t"], "unstored_t": r["unstored_t"]}})
-    json.dump({"data": data, "refs": refs, "tests": tests, "scen": scen, "milp_mincost": min(r["py"]["cost"] for r in refs)}, open(out, "w", encoding="utf-8"), ensure_ascii=False)
+    # candidate plans for the decision under uncertainty (two-stage optima + scenario optima)
+    plans = {(): "بدون سیلوی جدید"}
+    for q in (0.0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0):
+        r = ST.two_stage(ST.scenarios(p_done=q))
+        plans.setdefault(tuple(r["keys"]), f"تصادفی (احتمال تکمیل {round(q * 100)}٪)")
+    for sc in ST.scenarios():
+        Is = build_instance(seed, **sc["over"]); r = Model(Is).solve(time_limit=25)
+        k = tuple(sorted(fkey(Is.facs[f]) for f in r["opened"] if fkey(Is.facs[f])))
+        plans.setdefault(k, f"بهینهٔ {sc['t'] / 1e6:.2f} م.تن" + ("" if sc["done"] else "، بدون تکمیل"))
+    robust = {"purchases": [[t, p] for t, p in ST.PURCHASES], "p_done": ST.P_PIPELINE_DONE,
+              "candidates": [{"label": v, "keys": list(k)} for k, v in plans.items()],
+              "py": {"keys": ST.two_stage(ST.scenarios())["keys"], "expected_cost": ST.two_stage(ST.scenarios())["expected_cost"]}}
+    json.dump({"robust": robust, "data": data, "refs": refs, "tests": tests, "scen": scen, "milp_mincost": min(r["py"]["cost"] for r in refs)}, open(out, "w", encoding="utf-8"), ensure_ascii=False)
     print("refs", len(refs), "tests", len(tests))
 
 

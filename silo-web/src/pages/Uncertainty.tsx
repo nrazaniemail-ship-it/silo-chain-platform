@@ -4,6 +4,7 @@ import { Alert, Button, Progress } from "antd";
 import { ExportButtons } from "../components/ExportButtons.tsx";
 import { PlanPicker } from "../components/PlanPicker.tsx";
 import { baseData, bn, fmt } from "../engine/service.ts";
+import { RobustDecision } from "../components/RobustDecision.tsx";
 import { breakEven, monteCarlo, ranges } from "../engine/uncertainty.ts";
 import { useStore } from "../engine/useStore.ts";
 
@@ -26,7 +27,7 @@ export default function Uncertainty() {
     setRes({ ...mc, be, ranges: ranges(D, over) });
     setProg(null);
   };
-  if (!keys.length) return <PageContainer title="عدم‌قطعیت" extra={<PlanPicker />}><Alert type="info" message="طرح انتخابی سیلوی جدیدی ندارد؛ طرح دیگری برگزینید." /></PageContainer>;
+  if (!keys.length) return <PageContainer title="عدم‌قطعیت" extra={<PlanPicker />}><Alert type="info" message="طرح انتخابی سیلوی جدیدی ندارد؛ برای شبیه‌سازی مونت‌کارلو طرح دیگری برگزینید." /><RobustDecision over={over} /></PageContainer>;
   return (
     <PageContainer title="عدم‌قطعیت" extra={<PlanPicker />}>
       <Button type="primary" onClick={run} loading={prog !== null}>اجرای شبیه‌سازی (۴۰۰ نمونه)</Button>
@@ -52,6 +53,7 @@ export default function Uncertainty() {
           <Alert type="warning" showIcon style={{ marginTop: 12 }} message="بازه‌ها فرضی‌اند [ف] و پارامترها مستقل از هم نمونه‌گیری می‌شوند." />
         </>
       )}
+      <RobustDecision over={over} />
     </PageContainer>
   );
 }

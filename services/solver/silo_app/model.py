@@ -123,7 +123,7 @@ class Model:
 
     # --- core builder -----------------------------------------------------------------
     def solve(self, open_set: set | None = None, integer: bool = True, objective: dict | None = None,
-              eps: dict | None = None, time_limit: float = 60.0, gap: float = 1e-3):
+              eps: dict | None = None, time_limit: float = 60.0, gap: float = 1e-3, problem_only: bool = False):
         I, p = self.I, self.I.params
         objective = objective or {"cost": 1.0}
         nC, nK = len(I.counties), len(I.dests)
@@ -224,6 +224,9 @@ class Model:
         integrality = np.zeros(N)
         if ny:
             integrality[oy:] = 1
+        if problem_only:
+            return {"c": c, "A": A, "lo": np.array(lo), "hi": np.array(hi), "lb": lb, "ub": ub,
+                    "integrality": integrality, "y_index": {fid: oy + a for a, fid in enumerate(opt)}}
         res = milp(c, constraints=LinearConstraint(A, np.array(lo), np.array(hi)), bounds=Bounds(lb, ub),
                    integrality=integrality, options={"time_limit": time_limit, "mip_rel_gap": gap, "disp": False})
         if res.x is None:
