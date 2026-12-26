@@ -10,7 +10,7 @@ export function NetworkMap({ model, plan }: { model: ReturnType<typeof makeModel
   const e = plan.e;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxHeight: 640, background: "#f5f7fa" }} role="img">
-      <image href="/khuzestan_map.jpg" width={W} height={H} opacity={0.85} />
+      <image href={`${import.meta.env.BASE_URL}khuzestan_map.jpg`} width={W} height={H} opacity={0.85} />
       {e.X.map((x: any, i: number) => {
         const a = pos(C[x.i]), f = I.facs[x.f], b = fitp(f.lat, f.lon);
         return <line key={"x" + i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#1677ff" strokeOpacity={0.55} strokeWidth={1 + Math.sqrt(x.v) / 40} />;

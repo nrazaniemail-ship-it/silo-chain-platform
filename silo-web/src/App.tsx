@@ -31,7 +31,7 @@ const guard = (resource: string, el: JSX.Element) => (
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ConfigProvider direction="rtl" locale={faIR} theme={{ token: { fontFamily: "Vazirmatn, Tahoma, sans-serif", colorPrimary: "#1677ff" } }}>
         <AntApp>
           <Refine
