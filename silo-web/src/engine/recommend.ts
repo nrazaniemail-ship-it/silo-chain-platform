@@ -23,6 +23,7 @@ export interface RankRow { index: number; label: string; closeness: number; nBui
 export interface Reco {
   index: number; plan: PlanEval; closeness: number; weights: number[]; mode: WeightMode;
   pool: number; candidates: number; front: number; ranking: RankRow[]; relaxed: boolean;
+  noBuild: boolean;           // هیچ طرح احداثی NPV مثبت ندارد
   fuzzy: { index: number; label: string; score: number; agree: boolean };
 }
 
@@ -54,11 +55,16 @@ export function recommend(plans: PlanEval[], o: RecoOpts = {}): Reco | null {
     const p = plans[idx[a]];
     return { index: idx[a], label: p.label, closeness: c[a], nBuild: p.keys.length, cost: p.m.cost, energy: p.m.energy, loss: p.m.loss, co2: p.m.co2, npv: p.npv };
   });
-  const best = idx[order[0]];
+  // اگر هیچ طرح احداثی NPV مثبت نداشته باشد، «نساختن» توصیه می‌شود (وقتی شرط NPV مثبت فعال است)
+  const builds = uniq.filter((i) => plans[i].keys.length > 0);
+  const noBuild = builds.length > 0 && !builds.some((i) => plans[i].npv > 0);
+  const empty = uniq.find((i) => plans[i].keys.length === 0);
+  const stay = noBuild && !!o.onlyPositiveNpv && empty !== undefined;
+  const best = stay ? empty! : idx[order[0]];
   const fz = fuzzyCompromise(X, w);
   const fi = fz.reduce((b, v, a) => (v > fz[b] ? a : b), 0);
   const fuzzy = { index: idx[fi], label: plans[idx[fi]].label, score: fz[fi], agree: idx[fi] === best };
-  return { index: best, plan: plans[best], closeness: c[order[0]], weights: w, mode, pool: uniq.length, candidates: cand.length, front: idx.length, ranking, relaxed, fuzzy };
+  return { noBuild, index: best, plan: plans[best], closeness: c[order[0]], weights: w, mode, pool: uniq.length, candidates: cand.length, front: idx.length, ranking, relaxed, fuzzy };
 }
 
 /* ---------- جزئیات اجرایی طرح ---------- */

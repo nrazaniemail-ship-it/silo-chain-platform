@@ -81,17 +81,19 @@ export default function Scenarios() {
         </Space>
         <div style={{ marginTop: 8 }}>
           وزن‌های نهایی: {(["cost", "energy", "loss", "co2"] as const).map((k, i) => <Tag key={k}>{Z_LABEL[k]}: {fmt(reco.weights[i] * 100, 0)}٪</Tag>)}
-          {reco.relaxed && <Tag color="orange">هیچ طرحی NPV مثبت نداشت؛ شرط NPV کنار گذاشته شد</Tag>}
+          {reco.relaxed && !reco.noBuild && <Tag color="orange">هیچ طرحی NPV مثبت نداشت؛ شرط NPV کنار گذاشته شد</Tag>}
         </div>
       </Card>
 
-      <Alert type={reco.fuzzy.agree ? "success" : "warning"} showIcon message={reco.fuzzy.agree ? "روش فازی همین طرح را برمی‌گزیند (هم‌رأی با TOPSIS)." : `روش فازی طرح دیگری برمی‌گزیند: ${reco.fuzzy.label}؛ انتخاب به روش تصمیم‌گیری حساس است.`} />
-      <Card size="small" title={<>طرح توصیه‌شده: <Tag color="green">{reco.plan.label}</Tag> نزدیکی به ایده‌آل (TOPSIS): {fmt(reco.closeness, 3)}</>}>
+      {reco.noBuild && <Alert type="warning" showIcon message="با داده‌های فعلی هیچ طرح احداثی NPV مثبت ندارد."
+        description={posNpv ? "توصیه: سیلوی جدید ساخته نشود. پیش از تصمیم، خرید سالانه و تکمیل ظرفیت در دست احداث را با دادهٔ واقعی بررسی کنید." : "طرح زیر فقط بهترین مصالحهٔ چهار هدف است و توجیه مالی ندارد."} />}
+      {!(reco.noBuild && posNpv) && <Alert type={reco.fuzzy.agree ? "success" : "warning"} showIcon message={reco.fuzzy.agree ? "روش فازی همین طرح را برمی‌گزیند (هم‌رأی با TOPSIS)." : `روش فازی طرح دیگری برمی‌گزیند: ${reco.fuzzy.label}؛ انتخاب به روش تصمیم‌گیری حساس است.`} />}
+      <Card size="small" title={<>طرح توصیه‌شده: <Tag color="green">{reco.plan.label}</Tag> {!(reco.noBuild && posNpv) && <>نزدیکی به ایده‌آل (TOPSIS): {fmt(reco.closeness, 3)}</>}</>}>
         <Row gutter={[12, 12]}>
           <Col xs={12} md={6}><Statistic title="سیلوی جدید / تبدیلی" value={det.builds.length} formatter={(v) => fmt(Number(v))} /></Col>
           <Col xs={12} md={6}><Statistic title="سرمایه‌گذاری (میلیارد تومان)" value={bn(reco.plan.capex)} formatter={(v) => fmt(Number(v))} /></Col>
           <Col xs={12} md={6}><Statistic title="NPV (میلیارد تومان)" value={bn(reco.plan.npv)} formatter={(v) => fmt(Number(v))} /></Col>
-          <Col xs={12} md={6}><Statistic title="IRR / دورهٔ بازگشت" value={`${fmt(reco.plan.irr * 100, 1)}٪ / ${fmt(reco.plan.payback, 1)} سال`} /></Col>
+          <Col xs={12} md={6}><Statistic title="IRR / دورهٔ بازگشت" value={reco.plan.keys.length ? `${fmt(reco.plan.irr * 100, 1)}٪ / ${fmt(reco.plan.payback, 1)} سال` : "—"} /></Col>
         </Row>
         <ProTable rowKey="key" search={false} options={false} pagination={false} size="small" style={{ marginTop: 12 }}
           dataSource={gap} headerTitle="چهار هدف: طرح توصیه‌شده در برابر «بدون سیلوی جدید» و بهترین مقدار موجود"

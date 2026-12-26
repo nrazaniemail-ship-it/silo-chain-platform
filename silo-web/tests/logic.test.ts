@@ -18,6 +18,7 @@ const t = async (name: string, f: () => unknown) => { await f(); n++; console.lo
 
 const dp: any = createStorageDataProvider({ silos: seedSilos as any, users: seedUsers as any, warehouses: seedWarehouses as any });
 
+const HI = { supply_factor: 1.75 / 1.5 }; // خرید پیش‌بینی‌شده ۱۴۰۵
 await t("seed: سیلوها از داده‌های برنامه", async () => {
   const r = await dp.getList({ resource: "silos", pagination: { currentPage: 1, pageSize: 5, mode: "server" } });
   assert.equal(r.total, 23); assert.equal(r.data.length, 5);
@@ -74,7 +75,7 @@ await t("موتور: نمونه‌های آزمون حل‌کنندهٔ پایت
   assert.ok(worst < 1e-6);
 });
 await t("موتور: هر طرح مرجع از «بدون سیلو» ارزان‌تر یا برابر در هزینه", () => {
-  const m = S.makeModel();
+  const m = S.makeModel(S.baseData(), HI);
   assert.ok(S.refPlans(m).some((p) => p.m.cost < m.base.m.cost));
 });
 await t("حساسیت: مرتب‌شده و پایه برابر ارزیابی", () => {
@@ -167,7 +168,7 @@ await t("فلو دیاگرام و توضیحات مفروضات", async () => {
 });
 await t("توصیه به سرمایه‌گذار: انتخاب TOPSIS، سیلوها و مسیرها", async () => {
   const R = await import("../src/engine/recommend.ts");
-  const model = S.makeModel(S.baseData());
+  const model = S.makeModel(S.baseData(), HI);
   const plans = S.refPlans(model);
   const base = S.evalPlan(model, [], "base");
   for (const mode of ["entropy", "equal", "manual"] as const) {
@@ -191,6 +192,11 @@ await t("توصیه به سرمایه‌گذار: انتخاب TOPSIS، سیلو
   const g = R.objectiveGap(plans, r.plan, base.m);
   assert.equal(g.length, 4); g.forEach((x: any) => assert.ok(x.vsBest >= -1e-9));
   assert.equal(R.recommend([], {}), null);
+});
+await t("داده پایه (۱٫۵ میلیون تن): هیچ طرح احداثی NPV مثبت ندارد و «نساختن» توصیه می‌شود", async () => {
+  const R = await import("../src/engine/recommend.ts");
+  const r = R.recommend(S.refPlans(S.makeModel()), { onlyPositiveNpv: true })!;
+  assert.ok(r.noBuild && r.plan.keys.length === 0);
 });
 await t("واژه‌نامه: پوشش همهٔ پارامترها و ضرایب", async () => {
   const G = await import("../src/glossary.ts"), C = await import("../src/content.ts");
@@ -219,20 +225,20 @@ await t("مدل کیفیت v3: زمان ایمن Fraser–Muir و لَختی ح�
 });
 await t("مالی: مدت ساخت NPV را کم می‌کند و علامت آن با Z1 سازگار است", async () => {
   const U = await import("../src/engine/uncertainty.ts"), D = S.A.data;
-  const keys = S.A.refs.find((r: any) => r.label === "ε/min-cost").keys;
-  const a = U.evalNpv(D, keys, { construction_years: 0 }).npv, b = U.evalNpv(D, keys, {}).npv, c = U.evalNpv(D, keys, { construction_years: 4 }).npv;
+  const keys = S.A.refs.find((r: any) => r.label === "ε/ε-loss 0.50").keys;
+  const a = U.evalNpv(D, keys, { ...HI, construction_years: 0 }).npv, b = U.evalNpv(D, keys, HI).npv, c = U.evalNpv(D, keys, { ...HI, construction_years: 4 }).npv;
   assert.ok(a > b && b > c);
-  const m = S.makeModel(), p = S.evalPlan(m, keys, "x");
+  const m = S.makeModel(S.baseData(), HI), p = S.evalPlan(m, keys, "x");
   assert.equal(p.npv > 0, p.m.cost < m.base.m.cost);
 });
 await t("مونت‌کارلو: تکرارپذیر، مرتب، و سربه‌سر واقعاً NPV صفر می‌دهد", async () => {
   const U = await import("../src/engine/uncertainty.ts"), D = S.A.data;
-  const keys = S.A.refs.find((r: any) => r.label === "ε/min-cost").keys;
-  const a = await U.monteCarlo(D, keys, {}, 80, 5), b = await U.monteCarlo(D, keys, {}, 80, 5);
+  const keys = S.A.refs.find((r: any) => r.label === "ε/ε-loss 0.50").keys;
+  const a = await U.monteCarlo(D, keys, HI, 80, 5), b = await U.monteCarlo(D, keys, HI, 80, 5);
   assert.equal(a.mean, b.mean);
   assert.ok(a.cvar5 <= a.p5 + 1e-6 && a.p5 <= a.p50 && a.p50 <= a.p95 && a.pNeg >= 0 && a.pNeg <= 1);
-  const x = U.breakEven(D, keys, {}, "interest", 0.02, 0.8)!;
-  assert.ok(Math.abs(U.evalNpv(D, keys, { interest: x }).npv) < 1000);
+  const x = U.breakEven(D, keys, {}, "supply_factor", 0.9, 1.4)!;
+  assert.ok(x > 1 && Math.abs(U.evalNpv(D, keys, { supply_factor: x }).npv) < 1000, "سربه‌سر " + x);
   assert.ok(Math.abs(U.triInv(0, 1, 2, 4) - 1) < 1e-12 && Math.abs(U.triInv(1, 1, 2, 4) - 4) < 1e-12);
 });
 await t("انتخاب فازی: طرح مغلوب‌کننده امتیاز ۱ و مغلوب امتیاز ۰", async () => {

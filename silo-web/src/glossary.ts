@@ -66,7 +66,7 @@ export function glossaryRows(A: any): GRow[] {
   add(C3, "حداکثر فاصلهٔ حمل", "max_link_km", "یال‌های شهرستان←سیلو بلندتر از این مقدار در مدل نیستند.", "km", nf(p.max_link_km, 0));
   add(C3, "ضریب انتشار حمل (" + sub("ε", "t") + ")", "ef_transport_kg_per_tkm", "کیلوگرم CO₂ به ازای هر تن‌کیلومتر.", "kg/(t·km)", nf(p.ef_transport_kg_per_tkm));
   add(C3, "ضریب انتشار برق (" + sub("ε", "g") + ")", "ef_grid_kg_per_kwh", "کیلوگرم CO₂ به ازای هر کیلووات‌ساعت برق شبکه.", "kg/kWh", nf(p.ef_grid_kg_per_kwh));
-  add(C3, "خرید تضمینی کل", "total_purchase_t", "مجموع خرید تضمینی استان در داده پایه (۱٫۷ تا ۱٫۸ میلیون تن؛ [م]).", "تن", nf(p.total_purchase_t, 0));
+  add(C3, "خرید تضمینی کل", "total_purchase_t", "مجموع خرید تضمینی استان در داده پایه (پیش‌فرض ۱٫۵ میلیون تن، نزدیک به میانگین سال‌های اخیر؛ [ف]. پیش‌بینی ۱۴۰۵: ۱٫۷ تا ۱٫۸ میلیون تن).", "تن", nf(p.total_purchase_t, 0));
   add(C3, "سیلوهای در دست ساخت", "pipeline_available", "اگر فعال باشد، سیلوهای در حال ساخت (uc) از ابتدا در شبکه حساب می‌شوند.", "بله/خیر", p.pipeline_available ? "بله" : "خیر");
   add(C3, "ضریب گردش (τ)", "turnover", "دفعات پر و خالی‌شدن سالانه: بتنی، فلزی، نیمه‌مکانیزه.", "بار در سال", `بتنی ${nf(p.turnover.concrete)} · فلزی ${nf(p.turnover.metal)} · نیمه‌مکانیزه ${nf(p.turnover.semi)}`);
   add(C3, "هزینهٔ احداث هر تن", "capex_per_t", "سرمایهٔ احداث هر تن ظرفیت: بتنی، فلزی و تبدیل نیمه‌مکانیزه به سیلو.", "م.ت./تن", `بتنی ${nf(p.capex_per_t.concrete)} · فلزی ${nf(p.capex_per_t.metal)} · تبدیل ${nf(p.capex_per_t.conv)}`);
