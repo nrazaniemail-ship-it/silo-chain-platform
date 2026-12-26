@@ -80,7 +80,7 @@ const turn = (I: any, typ: string) => I.p.turnover[typ === "conv" ? "concrete" :
 
 export function planDetails(model: Model, plan: PlanEval) {
   const I: any = model.I, e: any = plan.e;
-  const builds: BuildRow[] = plan.keys.map((k) => {
+  const builds: BuildRow[] = plan.keys.map((k): BuildRow => {
     const fid = I.byKey[k], f = I.facs[fid], stored = e.use[fid] || 0, thr = f.cap * turn(I, f.typ);
     const isNew = f.kind === "new";
     return {

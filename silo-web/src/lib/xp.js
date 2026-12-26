@@ -2,6 +2,7 @@
 /* خروجی Word/Excel/PDF بدون وابستگی (zip، xlsx، docx و PDF مستقیم) — همان ماژول XP برنامهٔ تک‌فایل */
 /* ===== خروجی PDF / Word / Excel برای هر جدول، نمودار و دیاگرام ===== */
 const XP={};
+XP._d=null; /* آخرین دادهٔ خروجی */
 /* --- zip (STORE) و CRC32 --- */
 XP.crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 XP.crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=XP.crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};

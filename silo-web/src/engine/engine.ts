@@ -56,7 +56,7 @@ function mcf(N,edges){const head=new Int32Array(N).fill(-1),to=[],cap=[],cost=[]
         if(qi>200000){q.splice(0,qi);qi=0}}
       if(dist[T]===Infinity)break;let b=Infinity;for(let v=T;v!==S;v=to[pe[v]^1])b=Math.min(b,cap[pe[v]]);
       for(let v=T;v!==S;v=to[pe[v]^1]){cap[pe[v]]-=b;cap[pe[v]^1]+=b}flow+=b}return flow},flowOf:id=>cap[id^1]}}
-function evaluate(I,openSet,opts){const p=I.p,{nC,nK}=I,open=openSet||new Set();
+function evaluate(I,openSet,opts={}){const p=I.p,{nC,nK}=I,open=openSet||new Set();
   const act=[];I.facs.forEach(f=>{if(f.kind==='existing'||f.kind==='uc'||(f.key&&open.has(f.key)))act.push(f.id)});
   const tr=p.transport_per_tkm,ef=p.ef_transport_kg_per_tkm/1000,ol=p.open_loss_frac,lm=p.loss_value_mult,price=p.price_per_t;
   const nA=act.length,S=0,T=1,cN=2,fin=a=>2+nC+2*a,fout=a=>3+nC+2*a,dN=2+nC+2*nA,N=dN+nK;
